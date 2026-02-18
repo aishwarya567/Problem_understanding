@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Marriage Countdown</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#c85a4a">
+  <link rel="stylesheet" href="/static/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Dancing+Script:wght@400;700&family=Playfair+Display:wght@600;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="bg-animations" aria-hidden="true">
+    <span class="petal"></span>
+    <span class="petal"></span>
+    <span class="petal"></span>
+    <span class="petal"></span>
+    <span class="petal"></span>
+    <span class="petal"></span>
+    <span class="petal"></span>
+    <span class="petal"></span>
+    <span class="petal"></span>
+    <span class="petal"></span>
+    <span class="petal"></span>
+    <span class="petal"></span>
+  </div>
+  <main class="container">
+    <header>
+      <h1 class="title">Manu weds Pragathi</h1>
+      <div id="banner" class="big-banner empty"></div>
+      <div class="controls">
+        <input type="date" id="wedding-date" aria-label="Wedding date">
+        <button id="save-btn" class="btn">Save</button>
+      </div>
+    </header>
+    <section class="hero">
+      <div id="timebox" class="timebox">
+        <div class="time-part" data-unit="days">
+          <div class="ring" id="ring-days" style="--p:0; --ring-color:#d6336c;">
+            <div class="digit" id="days">--</div>
+          </div>
+          <div class="label">Days</div>
+        </div>
+        <div class="time-part" data-unit="hours">
+          <div class="ring" id="ring-hours" style="--p:0; --ring-color:#f08da7;">
+            <div class="digit" id="hours">--</div>
+          </div>
+          <div class="label">Hours</div>
+        </div>
+        <div class="time-part" data-unit="minutes">
+          <div class="ring" id="ring-minutes" style="--p:0; --ring-color:#ffd166;">
+            <div class="digit" id="minutes">--</div>
+          </div>
+          <div class="label">Minutes</div>
+        </div>
+        <div class="time-part" data-unit="seconds">
+          <div class="ring" id="ring-seconds" style="--p:0; --ring-color:#06d6a0;">
+            <div class="digit" id="seconds">--</div>
+          </div>
+          <div class="label">Seconds</div>
+        </div>
+      </div>
+    </section>
+
+    
+  </main>
+
+  <script>
+    // register the service worker for PWA/offline support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function() {
+        navigator.serviceWorker.register('/static/sw.js').then(function(reg){
+          console.log('ServiceWorker registered', reg.scope);
+        }).catch(function(err){
+          console.warn('ServiceWorker registration failed:', err);
+        });
+      });
+    }
+
+    const dateInput = document.getElementById('wedding-date');
+    const saveBtn = document.getElementById('save-btn');
+    const daysEl = document.getElementById('days');
+    const bannerEl = document.getElementById('banner');
+    const titleEl = document.querySelector('.title');
+    const initialTitleText = titleEl ? titleEl.textContent.trim() : 'Manu weds Pragathi';
+
+    function setTitleToInitial() {
+      const t = document.querySelector('.title');
+      if (!t) return;
+      t.textContent = initialTitleText;
+      t.classList.remove('title-congrats');
+    }
+
+    function loadSaved() {
+      const saved = localStorage.getItem('weddingDate');
+      if (saved) {
+        dateInput.value = saved;
+        // parse saved YYYY-MM-DD into a local Date at midnight
+        const parts = saved.split('-');
+        if (parts.length === 3) {
+          const target = new Date(parseInt(parts[0],10), parseInt(parts[1],10)-1, parseInt(parts[2],10), 0,0,0,0);
+          startCountdown(target);
+        } else {
+          startCountdown(new Date(saved));
+        }
+      }
+    }
+
+    function animateOnce(el, cls) {
+      if (!el) return;
+      el.classList.remove(cls);
+      // force reflow to restart animation
+      void el.offsetWidth;
+      el.classList.add(cls);
+    }
+
+    function startCountdown(targetDate) {
+      // record initial total days so days ring can show progress fraction
+      window._initialTotalDays = Math.max(1, Math.floor((targetDate - new Date())/(24*60*60*1000)));
+      // remember which exact target date we're counting to so celebration only shows once
+      window._celebrationTarget = targetDate.toISOString();
+      function update() {
+        const now = new Date();
+        const diff = targetDate - now;
+        if (isNaN(diff)) {
+          bannerEl.textContent = 'Invalid date';
+          bannerEl.classList.remove('empty');
+          daysEl.textContent = '--';
+          document.getElementById('hours').textContent = '--';
+          document.getElementById('minutes').textContent = '--';
+          document.getElementById('seconds').textContent = '--';
+          return;
+        }
+        const totalSeconds = Math.floor(diff / 1000);
+        const daysLeft = Math.floor(totalSeconds / (60 * 60 * 24));
+        const hoursLeft = Math.floor((totalSeconds % (60 * 60 * 24)) / (60 * 60));
+        const minutesLeft = Math.floor((totalSeconds % (60 * 60)) / 60);
+        const secondsLeft = Math.floor(totalSeconds % 60);
+
+        if (diff <= 0) {
+          bannerEl.textContent = "It's your wedding day 👰🤵💖";
+          bannerEl.classList.remove('empty');
+          document.getElementById('days').textContent = 0;
+          document.getElementById('hours').textContent = 0;
+          document.getElementById('minutes').textContent = 0;
+          document.getElementById('seconds').textContent = 0;
+          document.body.classList.add('celebrate-bg');
+              // only run celebration once per saved wedding date
+              try {
+                const shown = localStorage.getItem('celebrationShown');
+                if (shown !== window._celebrationTarget) {
+                  // first time: run confetti + sprinkles and record it
+                  runConfetti();
+                  runSprinkles();
+                  localStorage.setItem('celebrationShown', window._celebrationTarget);
+                } else {
+                  // already celebrated earlier: still show sprinkles (no loud confetti), and update title
+                  try { runSprinkles(); } catch(e) { /* ignore */ }
+                  const t = document.querySelector('.title');
+                  if (t) {
+                    t.textContent = 'Congratulations! Happy married life, Manu & Pragathi';
+                    t.classList.add('title-congrats');
+                  }
+                }
+              } catch (e) {
+                // if localStorage unavailable, still show but set an in-memory flag
+                if (!window._celebrationShown) { runConfetti(); runSprinkles(); window._celebrationShown = true; }
+                else { try { runSprinkles(); } catch(e) {} }
+              }
+        } else {
+          // not wedding day: ensure title is initial
+          setTitleToInitial();
+          bannerEl.textContent = '';
+          bannerEl.classList.add('empty');
+          // update digits
+          const daysEl = document.getElementById('days');
+          const hoursEl = document.getElementById('hours');
+          const minutesEl = document.getElementById('minutes');
+          const secondsEl = document.getElementById('seconds');
+          const updates = [
+            {el: daysEl, val: String(daysLeft)},
+            {el: hoursEl, val: String(hoursLeft).padStart(2,'0')},
+            {el: minutesEl, val: String(minutesLeft).padStart(2,'0')},
+            {el: secondsEl, val: String(secondsLeft).padStart(2,'0')},
+          ];
+          updates.forEach(u => {
+            if (u.el.textContent !== u.val) {
+              u.el.textContent = u.val;
+              animateOnce(u.el, 'pop');
+              // flip class for stronger effect
+              u.el.classList.remove('flip');
+              void u.el.offsetWidth;
+              u.el.classList.add('flip');
+            }
+          });
+          // update ring progress
+          const setRing = (id, fraction) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const deg = Math.max(0, Math.min(1, fraction)) * 360;
+            el.style.setProperty('--p', deg + 'deg');
+          };
+          setRing('ring-seconds', secondsLeft/60);
+          setRing('ring-minutes', minutesLeft/60);
+          setRing('ring-hours', hoursLeft/24);
+          setRing('ring-days', daysLeft / Math.max(1, window._initialTotalDays));
+          document.body.classList.remove('celebrate-bg');
+        }
+
+        // animations on update: pop each part
+        const parts = document.querySelectorAll('.time-part > div');
+        parts.forEach(p => animateOnce(p, 'pop'));
+        animateOnce(bannerEl, 'fade');
+      }
+      update();
+      clearInterval(window._countdownInterval);
+      window._countdownInterval = setInterval(update, 1000); // update every second
+    }
+
+    saveBtn.addEventListener('click', () => {
+      const val = dateInput.value;
+      if (!val) return;
+      localStorage.setItem('weddingDate', val);
+      // when user changes/saves a date, reset title to original (unless it's the wedding day)
+      setTitleToInitial();
+      // parse YYYY-MM-DD to local midnight to avoid timezone surprises
+      const parts = val.split('-');
+      if (parts.length === 3) {
+        const target = new Date(parseInt(parts[0],10), parseInt(parts[1],10)-1, parseInt(parts[2],10), 0,0,0,0);
+        startCountdown(target);
+        // if the chosen date is today (local), trigger celebration immediately for testing
+        try {
+          const now = new Date();
+          if (now.getFullYear() === target.getFullYear() && now.getMonth() === target.getMonth() && now.getDate() === target.getDate()) {
+            const shown = localStorage.getItem('celebrationShown');
+            if (shown !== window._celebrationTarget) {
+              runConfetti();
+              runSprinkles();
+              localStorage.setItem('celebrationShown', window._celebrationTarget);
+            }
+          }
+        } catch (e) { /* ignore storage errors */ }
+      } else {
+        startCountdown(new Date(val));
+      }
+    });
+
+    // removed test button; celebrations now trigger only on the actual wedding date
+
+    loadSaved();
+    // --- confetti (lightweight) ---
+    function runConfetti() {
+      console.debug('runConfetti() called');
+      if (window._confettiDone) { console.debug('confetti already done'); return; }
+      window._confettiDone = true;
+      const colors = ['#ffd166','#ef476f','#06d6a0','#118ab2','#ffb4a2'];
+      const container = document.createElement('div');
+      container.style.position = 'fixed';
+      container.style.left = 0;
+      container.style.top = 0;
+      container.style.width = '100%';
+      container.style.height = '100%';
+      container.style.pointerEvents = 'none';
+      document.body.appendChild(container);
+
+      for (let i = 0; i < 60; i++) {
+        const conf = document.createElement('div');
+        conf.style.position = 'absolute';
+        conf.style.width = Math.random() > 0.5 ? '8px' : '12px';
+        conf.style.height = conf.style.width;
+        conf.style.background = colors[Math.floor(Math.random() * colors.length)];
+        conf.style.left = Math.random() * 100 + '%';
+        conf.style.top = '-10%';
+        conf.style.borderRadius = '2px';
+        conf.style.opacity = 0.95;
+        conf.style.transform = `translateY(0) rotate(${Math.random()*360}deg)`;
+        conf.style.transition = `transform ${2 + Math.random()*1.4}s cubic-bezier(.16,.84,.44,1), top ${2 + Math.random()*1.4}s linear, opacity 1s linear`;
+        container.appendChild(conf);
+        // trigger
+        setTimeout(() => {
+          conf.style.top = (70 + Math.random()*30) + '%';
+          conf.style.transform = `translateY(0) rotate(${Math.random()*720}deg) translateX(${(Math.random()-0.5)*40}px)`;
+        }, 20 + Math.random()*400);
+        // fade
+        setTimeout(() => conf.style.opacity = '0', 2200 + Math.random()*600);
+      }
+      // cleanup
+      setTimeout(() => container.remove(), 5000);
+    }
+    
+    // lightweight sprinkles animation (no popup)
+    function runSprinkles() {
+      console.debug('runSprinkles() called');
+      const existing = document.querySelector('.sprinkle-container');
+      if (existing) return;
+      const container = document.createElement('div');
+      container.className = 'sprinkle-container';
+      console.debug('creating sprinkle container');
+      // ensure always full-viewport and on top
+      container.style.position = 'fixed';
+      container.style.inset = '0';
+      container.style.pointerEvents = 'none';
+      container.style.zIndex = '99999';
+      document.body.appendChild(container);
+      const colors = ['#ffd166','#ef476f','#06d6a0','#118ab2','#ffb4a2','#f4a261'];
+      for (let i=0;i<100;i++){
+        const s = document.createElement('span');
+        s.className = 'sprinkle';
+        s.style.left = Math.random()*100 + '%';
+        const color = colors[Math.floor(Math.random()*colors.length)];
+        s.style.background = `linear-gradient(180deg, ${color}, ${shadeColor(color,-12)})`;
+        s.style.transform = `rotate(${Math.random()*360}deg)`;
+        s.style.animationDelay = (Math.random()*0.8)+'s';
+        const w = (8 + Math.random()*14);
+        const h = (8 + Math.random()*18);
+        s.style.width = w+'px';
+        s.style.height = h+'px';
+        s.style.boxShadow = '0 6px 14px rgba(0,0,0,0.12)';
+        container.appendChild(s);
+      }
+      // cleanup after animation
+      setTimeout(() => { container.remove(); }, 4200);
+    }
+
+    // small color utility used by runSprinkles to darken gradient stop
+    function shadeColor(hex, percent) {
+      // hex may be like #rrggbb
+      try {
+        const h = hex.replace('#','');
+        const r = parseInt(h.substring(0,2),16);
+        const g = parseInt(h.substring(2,4),16);
+        const b = parseInt(h.substring(4,6),16);
+        const t = Math.max(0, Math.min(100, percent));
+        const R = Math.round(r * (100 + t) / 100);
+        const G = Math.round(g * (100 + t) / 100);
+        const B = Math.round(b * (100 + t) / 100);
+        return `rgb(${Math.min(255,R)}, ${Math.min(255,G)}, ${Math.min(255,B)})`;
+      } catch(e){ return hex; }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+Place the attached background image here:
+
+Filename: couple.png
+Path: /static/couple.png
+
+This file is a placeholder. Replace it with the provided PNG (the couple illustration) so the site uses it as the full-page background.
